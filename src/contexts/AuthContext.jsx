@@ -21,11 +21,16 @@ export const AuthProvider = ({ children }) => {
     const savedUser = localStorage.getItem("user");
     
     if (savedUser) {
-      const userData = JSON.parse(savedUser);
-      setUser(userData);
-      // Verify token is still valid
-      if (userData.token) {
-        verifyToken(userData.token);
+      try {
+        const userData = JSON.parse(savedUser);
+        setUser(userData);
+        // Verify token is still valid
+        if (userData.token) {
+          verifyToken(userData.token);
+        }
+      } catch (error) {
+        console.error('Error parsing saved user data:', error);
+        localStorage.removeItem("user");
       }
     }
     
@@ -36,6 +41,7 @@ export const AuthProvider = ({ children }) => {
     try {
       await apiService.getProfile();
     } catch (error) {
+      console.error('Token verification failed:', error);
       // Token is invalid, logout user
       logout();
     }

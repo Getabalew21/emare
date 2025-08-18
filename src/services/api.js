@@ -28,16 +28,31 @@ class ApiService {
     }
 
     try {
+      console.log('Making API request to:', url);
+      console.log('Request config:', config);
+      
       const response = await fetch(url, config);
+      
+      console.log('Response status:', response.status);
+      console.log('Response headers:', response.headers);
       
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
+        console.error('API Error:', errorData);
         throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
       }
       
-      return await response.json();
+      const data = await response.json();
+      console.log('Response data:', data);
+      return data;
     } catch (error) {
       console.error('API request failed:', error);
+      console.error('Error details:', {
+        message: error.message,
+        stack: error.stack,
+        url,
+        options: config
+      });
       throw error;
     }
   }

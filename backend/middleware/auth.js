@@ -13,63 +13,35 @@ const protect = async (req, res, next) => {
       // Check if it's a mock token (for development)
       if (token.startsWith('eyJ')) { // JWT tokens start with eyJ
         try {
-          // Try to parse as mock token first
-          const parts = token.split('.');
-          if (parts.length === 3) {
-            const payload = JSON.parse(atob(parts[1]));
-            
-            // Check if it's a mock token
-            if (payload.id && (payload.id.toString().includes('admin_') || 
-                              payload.id.toString().includes('student_') || 
-                              payload.id.toString().includes('google_'))) {
-              // Handle mock token
-              const mockUser = {
-                _id: payload.id,
-                id: payload.id,
-                email: payload.email,
-                role: payload.role,
-                isAdmin: payload.isAdmin || false,
-                isActive: true,
-                name: payload.name || 'Mock User'
-              };
-              
-              req.user = mockUser;
-              return next();
-            }
+          // Verify JWT token
+          const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+          // Get user from token
+          req.user = await User.findById(decoded.id).select('-password');
+
+          if (!req.user) {
+            return res.status(401).json({
+              success: false,
+              message: 'Not authorized, user not found'
+            });
           }
-        } catch (mockError) {
-          // If mock token parsing fails, continue with real JWT verification
+
+          if (!req.user.isActive) {
+            return res.status(401).json({
+              success: false,
+              message: 'Account has been deactivated'
+            });
+          }
+        } catch (jwtError) {
+          console.error('JWT verification failed:', jwtError);
+          return res.status(401).json({
+            success: false,
+            message: 'Not authorized, invalid token'
+          });
         }
       }
 
-      // Verify real JWT token
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-      // Get user from token
-      req.user = await User.findById(decoded.id).select('-password');
-
-      if (!req.user) {
-        return res.status(401).json({
-          success: false,
-          message: 'Not authorized, user not found'
-        });
-      }
-
-      if (!req.user.isActive) {
-        return res.status(401).json({
-          success: false,
-          message: 'Account has been deactivated'
-        });
-      }
-
       next();
-    } catch (error) {
-      console.error('Token verification error:', error);
-      return res.status(401).json({
-        success: false,
-        message: 'Not authorized, token failed'
-      });
-    }
   }
 
   if (!token) {
@@ -121,35 +93,6 @@ const optionalAuth = async (req, res, next) => {
     try {
       token = req.headers.authorization.split(' ')[1];
       
-      // Handle mock tokens
-      if (token.startsWith('eyJ')) {
-        try {
-          const parts = token.split('.');
-          if (parts.length === 3) {
-            const payload = JSON.parse(atob(parts[1]));
-            
-            if (payload.id && (payload.id.toString().includes('admin_') || 
-                              payload.id.toString().includes('student_') || 
-                              payload.id.toString().includes('google_'))) {
-              const mockUser = {
-                _id: payload.id,
-                id: payload.id,
-                email: payload.email,
-                role: payload.role,
-                isAdmin: payload.isAdmin || false,
-                isActive: true,
-                name: payload.name || 'Mock User'
-              };
-              
-              req.user = mockUser;
-              return next();
-            }
-          }
-        } catch (mockError) {
-          // Continue with real JWT verification
-        }
-      }
-
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
       req.user = await User.findById(decoded.id).select('-password');
     } catch (error) {
