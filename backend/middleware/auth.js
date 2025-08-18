@@ -42,6 +42,7 @@ const protect = async (req, res, next) => {
       }
 
       next();
+      }
   }
 
   if (!token) {
